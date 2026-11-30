@@ -11,7 +11,8 @@
 // The book is rendered with `html-math-method: mathml`, so the input is pandoc's MathML, and that
 // is what formel gets: it reads the function application marks, accent attributes, script variants
 // and stretchiness of pandoc's output by itself, so the equations reach the renderer as Quarto
-// emitted them. The one thing added on the way is the roundhand request for \mathcal, below.
+// emitted them. Three things are added on the way, all below: the roundhand request for \mathcal,
+// `displaystyle` on the tables of aligned environments, and the cell padding of tables.
 //
 // Each <math> is turned into an inline <svg> that <use>s …/math/<hash>.svg#formel, sized in em,
 // with the speech text formel puts in the SVG's <title> as its accessible name. Equation anchors
@@ -80,8 +81,37 @@ const roundhandScript = (mathml) =>
   mathml.replace(/<mi\b([^>]*\bmathvariant="(?:bold-)?script"[^>]*)>/g, (tag, attrs) =>
     /\bstyle=/.test(attrs) ? tag : `<mi${attrs} style="${ROUNDHAND}">`);
 
+// An aligned environment comes out of pandoc with `padding-right: 0` on its right-aligned cells and
+// `padding-left: 0` on its left-aligned ones, so the two sides of the alignment point touch: formel
+// spaces cells with the CSS padding of the `<mtd>`, and the zeros are all it gets. They are replaced
+// by a padding on both sides, TeX's \arraycolsep (5 pt per side) being about this much. The vertical
+// space is formel's own: an `<mtable displaystyle="true">` puts \jot (0.15 em per side) between the
+// rows, which is what LaTeX's align does. A matrix is centre-aligned and a cases block left-aligned,
+// neither has an alignment point and LaTeX adds no \jot to them, so only a table that comes with a
+// right-aligned and a left-aligned column is a candidate.
+const CELL_PADDING = "0.35em";
+
+const alignedDisplayStyle = (mathml) =>
+  mathml.replace(/<mtable\b([^>]*)>([\s\S]*?)<\/mtable>/g, (table, attrs, body) =>
+    /\bdisplaystyle=/.test(attrs) || !/columnalign="left"/.test(body) || !/columnalign="right"/.test(body)
+      ? table
+      : `<mtable${attrs} displaystyle="true">${body}</mtable>`);
+
+// longhand, so that the padding the user agent stylesheet puts above and below the rows of a
+// display-style table stays as it is
+const cellPadding = (mathml) =>
+  mathml.replace(/<mtd\b([^>]*)>/g, (tag, attrs) => {
+    const declarations = (attrs.match(/\sstyle="([^"]*)"/) || [, ""])[1]
+      .split(";")
+      .map((declaration) => declaration.trim())
+      .filter((declaration) => declaration && !/^padding(-|$)/.test(declaration));
+    declarations.push(`padding-left: ${CELL_PADDING}`, `padding-right: ${CELL_PADDING}`);
+    const rest = attrs.replace(/\s*style="[^"]*"/, "");
+    return `<mtd${rest} style="${declarations.join("; ")}">`;
+  });
+
 function renderOne(mathml) {
-  mathml = roundhandScript(mathml);
+  mathml = cellPadding(alignedDisplayStyle(roundhandScript(mathml)));
   const hash = crypto.createHash("sha256").update(fontId).update(mathml).digest("hex").slice(0, 16);
   if (!svgByHash.has(hash)) {
     const r = renderer.render(mathml, false);
