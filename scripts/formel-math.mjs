@@ -10,8 +10,8 @@
 //
 // The book is rendered with `html-math-method: mathml`, so the input is pandoc's MathML, and that
 // is what formel gets: it reads the function application marks, accent attributes, script variants
-// and stretchiness of pandoc's output by itself, so the equations are rendered as they come out of
-// Quarto, with nothing rewritten in between.
+// and stretchiness of pandoc's output by itself, so the equations reach the renderer as Quarto
+// emitted them. The one thing added on the way is the roundhand request for \mathcal, below.
 //
 // Each <math> is turned into an inline <svg> that <use>s …/math/<hash>.svg#formel, sized in em,
 // with the speech text formel puts in the SVG's <title> as its accessible name. Equation anchors
@@ -70,7 +70,18 @@ let occurrences = 0;
 let failures = 0;
 let svgBytes = 0;
 
+// \mathcal is `mathvariant="script"`. The default script in Lisnoti is a swashy chancery hand that
+// clashes with the sans body text; its `ss01` stylistic set is a plain roundhand. formel takes
+// `font-feature-settings` from a token's `style`, so only the script letters are tagged and the
+// rest of the maths is untouched. This is the one place where pandoc's MathML is rewritten, and it
+// asks for a font feature rather than working around a rendering quirk.
+const ROUNDHAND = "font-feature-settings: 'ss01'";
+const roundhandScript = (mathml) =>
+  mathml.replace(/<mi\b([^>]*\bmathvariant="(?:bold-)?script"[^>]*)>/g, (tag, attrs) =>
+    /\bstyle=/.test(attrs) ? tag : `<mi${attrs} style="${ROUNDHAND}">`);
+
 function renderOne(mathml) {
+  mathml = roundhandScript(mathml);
   const hash = crypto.createHash("sha256").update(fontId).update(mathml).digest("hex").slice(0, 16);
   if (!svgByHash.has(hash)) {
     const r = renderer.render(mathml, false);
