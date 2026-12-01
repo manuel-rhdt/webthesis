@@ -14,15 +14,15 @@
 // emitted them. Three things are added on the way, all below: the roundhand request for \mathcal,
 // `displaystyle` on the tables of aligned environments, and the cell padding of tables.
 //
-// Each <math> gets an inline <svg> in front of it that <use>s …/math/<hash>.svg#formel, sized in
-// em, with role="math" and the speech text formel puts in the SVG's <title> as its accessible name
-// (screen readers then announce it as maths, not as an image). The <math> itself stays in the
-// page, as pandoc wrote it, in a <span class="formel-source" aria-hidden="true"> after the SVG, as
-// Wikipedia keeps its MathML next to its SVG images. theme/equations.css hides that span visually
-// only, so the MathML is in the HTML (with pandoc's TeX annotation) for search engines and
-// scrapers, and in the rendered text for tools that read the page as it is displayed. aria-hidden
-// keeps it from screen readers, which read formel's speech instead of their own reading of the
-// MathML (VoiceOver's switches to a Greek voice for Greek letters and skips parentheses).
+// Each <math> becomes formel's HTML for it (`render_inline_ref`): a <span class="formel"> holding an
+// <svg> that <use>s …/math/<hash>.svg#formel, sized in em, with role="math" and formel's speech
+// text as its <title> (screen readers announce it as maths, not as an image), and after it the
+// MathML in a <span class="formel-source" aria-hidden="true">, hidden visually only, as Wikipedia
+// keeps its MathML next to its SVG images. So the MathML is in the HTML (with pandoc's TeX
+// annotation) for search engines, scrapers and the copy handler in theme/copy-math.html, while
+// screen readers read formel's speech instead of their own reading of the MathML (VoiceOver's
+// switches to a Greek voice for Greek letters and skips parentheses). It is the MathML formel was
+// given, with the three additions below, which a browser reading it natively understands as well.
 // Equation anchors (<span id="eq-…">) are untouched. If formel fails on an equation, its <math> is
 // left as it is, displayed.
 //
@@ -64,7 +64,6 @@ const fontId = crypto.createHash("sha256").update(fontBytes).digest("hex").slice
 const FORMAT = "v2";
 
 const MATH_RE = /<math\b[^>]*>[\s\S]*?<\/math>/g;
-const DISPLAY_RE = /display\s*=\s*"block"/;
 
 function htmlFiles(dir) {
   const out = [];
@@ -76,13 +75,10 @@ function htmlFiles(dir) {
   return out;
 }
 
-const escapeAttr = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-const num = (x) => (Math.round(x * 1e4) / 1e4).toString();
-
 fs.mkdirSync(mathDir, { recursive: true });
 
 // Unique equations only: one SVG file per distinct MathML string.
-const svgByHash = new Map();
+const stored = new Set();
 let occurrences = 0;
 let failures = 0;
 let svgBytes = 0;
@@ -126,35 +122,25 @@ const cellPadding = (mathml) =>
     return `<mtd${rest} style="${declarations.join("; ")}">`;
   });
 
-function renderOne(mathml) {
-  mathml = cellPadding(alignedDisplayStyle(roundhandScript(mathml)));
+// Stores the picture of an equation once, and returns its file name.
+function store(mathml) {
   const hash = crypto.createHash("sha256").update(FORMAT).update(fontId).update(mathml).digest("hex").slice(0, 16);
-  if (!svgByHash.has(hash)) {
+  if (!stored.has(hash)) {
     const r = renderer.render(mathml, false);
     // the renderer's element for HTML: fitted to the formula's box, painted in currentColor; its
-    // own size and placement are the page's business, so they are dropped
+    // size and placement come from the <svg> on the page, so they are dropped
     const svg = r.inline_svg
       .replace(/^<svg\b([^>]*)>/, (open, attrs) =>
         `<svg id="formel"${attrs.replace(/\s(?:width|height|style)="[^"]*"/g, "")}>`);
-    const alt = (svg.match(/<title>([\s\S]*?)<\/title>/) || [, ""])[1];
-    const viewBox = (svg.match(/viewBox="([^"]*)"/) || [, null])[1];
-    if (!viewBox || /"black"/.test(svg) || !svg.includes('overflow="visible"')) {
+    r.free();
+    if (/"black"/.test(svg) || !svg.includes('overflow="visible"')) {
       throw new Error("unexpected SVG from formel");
     }
-    const box = {
-      viewBox,
-      height: num(r.box_height / upm),
-      width: num(r.box_width / upm),
-      // the part of the box below the baseline; negative for a formula above it
-      depth: num((r.box_height - (r.baseline - r.box_y)) / upm),
-      alt: escapeAttr(alt),
-    };
-    r.free();
     fs.writeFileSync(path.join(mathDir, `${hash}.svg`), svg);
     svgBytes += svg.length;
-    svgByHash.set(hash, box);
+    stored.add(hash);
   }
-  return { hash, ...svgByHash.get(hash) };
+  return `${hash}.svg`;
 }
 
 const pages = htmlFiles(bookDir).filter((p) => !p.startsWith(mathDir));
@@ -166,32 +152,19 @@ for (const page of pages) {
   const rel = path.relative(path.dirname(page), mathDir).split(path.sep).join("/");
   let changed = false;
 
-  const out = html.replace(MATH_RE, (mathml) => {
+  const out = html.replace(MATH_RE, (original) => {
     occurrences++;
-    let box;
+    const mathml = cellPadding(alignedDisplayStyle(roundhandScript(original)));
     try {
-      box = renderOne(mathml);
+      const html = renderer.render_inline_ref(mathml, `${rel}/${store(mathml)}#formel`);
+      changed = true;
+      return html;
     } catch (err) {
       failures++;
       console.error(`FAIL ${path.relative(bookDir, page)}: ${err && err.message ? err.message : err}`);
-      console.error(`  ${mathml.replace(/\s+/g, " ").slice(0, 200)}`);
-      return mathml;
+      console.error(`  ${original.replace(/\s+/g, " ").slice(0, 200)}`);
+      return original;
     }
-    changed = true;
-    const src = `${rel}/${box.hash}.svg`;
-    // Inline math sits on the text baseline; display math is a centred block. Either takes exactly
-    // the formula's box, and what overhangs it is drawn outside the element. The SVG keeps its
-    // intrinsic aspect ratio, so width/height scale together when the column is narrow.
-    const style = DISPLAY_RE.test(mathml)
-      ? `display:block;margin:0.7em auto;width:${box.width}em;max-width:100%;height:auto;overflow:visible`
-      : `height:${box.height}em;width:${box.width}em;vertical-align:${num(-box.depth)}em;overflow:visible`;
-    // No loading="lazy": the equations are inline content, so a late load would shift the text.
-    // width/height="100%" makes the referenced SVG fill this element, whatever size the stored
-    // file gives itself.
-    const svg = `<svg class="formel-math" role="math" aria-label="${box.alt}" viewBox="${box.viewBox}" overflow="visible" style="${style}">` +
-      `<use href="${src}#formel" width="100%" height="100%"/></svg>`;
-    // the original MathML, not the one rewritten for formel above: it is what the source says
-    return svg + `<span class="formel-source" aria-hidden="true">${mathml}</span>`;
   });
 
   if (changed) {
@@ -205,7 +178,7 @@ renderer.free();
 const summary = {
   pages: written,
   occurrences,
-  uniqueSvg: svgByHash.size,
+  uniqueSvg: stored.size,
   svgMB: +(svgBytes / 1048576).toFixed(2),
   failures,
 };
