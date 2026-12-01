@@ -18,10 +18,15 @@
 // with the speech text formel puts in the SVG's <title> as its accessible name. Equation anchors
 // (<span id="eq-…">) are untouched, but the equations are no longer selectable text.
 //
-// formel draws everything in black; the stored SVGs use `currentColor` instead. An SVG loaded
-// through <img> cannot see the page's text colour (currentColor would resolve to black there), so
-// the pages reference the file with <use>, which inherits `color` from the surrounding text. That
-// needs the pages to be served over http(s), as on GitHub Pages — not opened from file://.
+// The stored SVG is formel's element for HTML (`Rendering.inline_svg`): its viewBox is the
+// formula's own box, without margin, and ink reaching past the box (the hook of an integral, the
+// overhang of an italic f) is drawn through overflow="visible". The <svg> on the page has the same
+// viewBox, so it takes exactly the room the layout gave the formula and its baseline is the text's.
+//
+// The stored SVGs paint in `currentColor`. An SVG loaded through <img> cannot see the page's text
+// colour (currentColor would resolve to black there), so the pages reference the file with <use>,
+// which inherits `color` from the surrounding text. That needs the pages to be served over
+// http(s), as on GitHub Pages — not opened from file://.
 
 import fs from "node:fs";
 import path from "node:path";
@@ -44,8 +49,11 @@ const fontBytes = fs.readFileSync(fontFile);
 const renderer = new MathRenderer(new Uint8Array(fontBytes));
 const upm = renderer.units_per_em();
 // The file name has to follow the font too: same MathML in another face is another picture, and
-// the old name would keep serving the previous glyphs from caches.
+// the old name would keep serving the previous glyphs from caches. Likewise the version of the
+// stored format: since v2 the files are fitted to the formula's box rather than its ink plus a
+// margin, and a cached old file under a new page would be drawn at the wrong place.
 const fontId = crypto.createHash("sha256").update(fontBytes).digest("hex").slice(0, 8);
+const FORMAT = "v2";
 
 const MATH_RE = /<math\b[^>]*>[\s\S]*?<\/math>/g;
 const DISPLAY_RE = /display\s*=\s*"block"/;
@@ -112,20 +120,25 @@ const cellPadding = (mathml) =>
 
 function renderOne(mathml) {
   mathml = cellPadding(alignedDisplayStyle(roundhandScript(mathml)));
-  const hash = crypto.createHash("sha256").update(fontId).update(mathml).digest("hex").slice(0, 16);
+  const hash = crypto.createHash("sha256").update(FORMAT).update(fontId).update(mathml).digest("hex").slice(0, 16);
   if (!svgByHash.has(hash)) {
     const r = renderer.render(mathml, false);
-    const alt = (r.svg.match(/<title>([\s\S]*?)<\/title>/) || [, ""])[1];
-    const svg = r.svg
-      .replace(/(fill|stroke)="black"/g, '$1="currentColor"')
-      .replace(/^<svg\b/, '<svg id="formel"');
+    // the renderer's element for HTML: fitted to the formula's box, painted in currentColor; its
+    // own size and placement are the page's business, so they are dropped
+    const svg = r.inline_svg
+      .replace(/^<svg\b([^>]*)>/, (open, attrs) =>
+        `<svg id="formel"${attrs.replace(/\s(?:width|height|style)="[^"]*"/g, "")}>`);
+    const alt = (svg.match(/<title>([\s\S]*?)<\/title>/) || [, ""])[1];
     const viewBox = (svg.match(/viewBox="([^"]*)"/) || [, null])[1];
-    if (!viewBox || svg.includes("black")) throw new Error("unexpected SVG from formel");
+    if (!viewBox || /"black"/.test(svg) || !svg.includes('overflow="visible"')) {
+      throw new Error("unexpected SVG from formel");
+    }
     const box = {
       viewBox,
-      height: num(r.height / upm),
-      width: num(r.width / upm),
-      depth: num((r.height - r.baseline) / upm),
+      height: num(r.box_height / upm),
+      width: num(r.box_width / upm),
+      // the part of the box below the baseline; negative for a formula above it
+      depth: num((r.box_height - (r.baseline - r.box_y)) / upm),
       alt: escapeAttr(alt),
     };
     r.free();
@@ -158,16 +171,16 @@ for (const page of pages) {
     }
     changed = true;
     const src = `${rel}/${box.hash}.svg`;
-    // Inline math sits on the text baseline; display math is a centred block. The SVG keeps its
+    // Inline math sits on the text baseline; display math is a centred block. Either takes exactly
+    // the formula's box, and what overhangs it is drawn outside the element. The SVG keeps its
     // intrinsic aspect ratio, so width/height scale together when the column is narrow.
-    const [, , vbW, vbH] = box.viewBox.split(/\s+/).map(Number);
     const style = DISPLAY_RE.test(mathml)
-      ? `display:block;margin:0.7em auto;width:${box.width}em;max-width:100%;height:auto`
-      : `height:${box.height}em;width:${num(box.height * vbW / vbH)}em;vertical-align:-${box.depth}em`;
+      ? `display:block;margin:0.7em auto;width:${box.width}em;max-width:100%;height:auto;overflow:visible`
+      : `height:${box.height}em;width:${box.width}em;vertical-align:${num(-box.depth)}em;overflow:visible`;
     // No loading="lazy": the equations are inline content, so a late load would shift the text.
     // width/height="100%" makes the referenced SVG fill this element, whatever size the stored
     // file gives itself.
-    return `<svg class="formel-math" role="img" aria-label="${box.alt}" viewBox="${box.viewBox}" style="${style}">` +
+    return `<svg class="formel-math" role="img" aria-label="${box.alt}" viewBox="${box.viewBox}" overflow="visible" style="${style}">` +
       `<use href="${src}#formel" width="100%" height="100%"/></svg>`;
   });
 
