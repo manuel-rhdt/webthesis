@@ -15,7 +15,8 @@
 // `displaystyle` on the tables of aligned environments, and the cell padding of tables.
 //
 // Each <math> gets an inline <svg> in front of it that <use>s …/math/<hash>.svg#formel, sized in
-// em, with the speech text formel puts in the SVG's <title> as its accessible name. The <math>
+// em, with role="math" and the speech text formel puts in the SVG's <title> as its accessible name
+// (screen readers then announce it as maths, not as an image). The <math>
 // itself stays in the page, as pandoc wrote it, for search engines and scrapers (with pandoc's TeX
 // annotation), but is not displayed: it carries the class `formel-source`, which
 // theme/equations.css sets to display:none. That also keeps it out of the accessibility tree, so
@@ -185,7 +186,7 @@ for (const page of pages) {
     // No loading="lazy": the equations are inline content, so a late load would shift the text.
     // width/height="100%" makes the referenced SVG fill this element, whatever size the stored
     // file gives itself.
-    const svg = `<svg class="formel-math" role="img" aria-label="${box.alt}" viewBox="${box.viewBox}" overflow="visible" style="${style}">` +
+    const svg = `<svg class="formel-math" role="math" aria-label="${box.alt}" viewBox="${box.viewBox}" overflow="visible" style="${style}">` +
       `<use href="${src}#formel" width="100%" height="100%"/></svg>`;
     // the original MathML, not the one rewritten for formel above: it is what the source says
     const source = /^<math\b[^>]*\sclass=/.test(mathml)
