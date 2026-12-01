@@ -1,17 +1,10 @@
 /* The MathML of every equation stays in the page after scripts/formel-math.mjs has put formel's
- * SVG in front of it: for screen readers, search engines and scrapers. It is hidden visually only
- * (the usual "visually hidden" pattern), not with display:none, which would also remove it from the
- * accessibility tree. */
+ * SVG in front of it, for search engines and scrapers, which read the HTML. It is not displayed,
+ * and display:none also keeps it out of the accessibility tree: screen readers read the SVG's
+ * label, formel's spoken text, instead. (VoiceOver's own MathML reading switches to a Greek voice
+ * for Greek letters and skips parentheses.) */
 math.formel-source {
-  position: absolute !important;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  padding: 0;
-  border: 0;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
+  display: none;
 }
 
 /* Equation numbers: flush right in the content box.
