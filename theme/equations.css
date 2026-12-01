@@ -6,6 +6,15 @@
   overflow: visible;
 }
 
+/* A display equation: a centred block that shrinks (keeping its aspect ratio) when the column is
+ * narrower than the formula. */
+.formel > svg.formel-display {
+  display: block;
+  margin: 0.7em auto;
+  max-width: 100%;
+  height: auto;
+}
+
 /* Equation numbers: flush right in the content box.
  *
  * eq-number.lua splits Quarto's "(2.1)" off the formula, so a numbered display equation is

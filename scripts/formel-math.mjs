@@ -14,15 +14,18 @@
 // emitted them. Three things are added on the way, all below: the roundhand request for \mathcal,
 // `displaystyle` on the tables of aligned environments, and the cell padding of tables.
 //
-// Each <math> becomes formel's HTML for it (`render_inline_ref`): a <span class="formel"> holding an
-// <svg> that <use>s …/math/<hash>.svg#formel, sized in em, with role="math" and formel's speech
-// text as its <title> (screen readers announce it as maths, not as an image), and after it the
+// Each <math> becomes formel's HTML for it (`render_inline`): a <span class="formel"> holding an
+// <svg> sized in em, with role="math" and formel's speech text as its <title> (screen readers
+// announce it as maths, not as an image), and after it the
 // MathML in a <span class="formel-source" aria-hidden="true">, hidden visually only, as Wikipedia
 // keeps its MathML next to its SVG images. So the MathML is in the HTML (with pandoc's TeX
 // annotation) for search engines, scrapers and the copy handler in theme/copy-math.html, while
 // screen readers read formel's speech instead of their own reading of the MathML (VoiceOver's
 // switches to a Greek voice for Greek letters and skips parentheses). It is the MathML formel was
 // given, with the three additions below, which a browser reading it natively understands as well.
+// The glyphs in the <svg> are swapped here for a <use> of …/math/<hash>.svg#formel, where each
+// distinct equation is stored once. Display equations are placed by theme/equations.css
+// (.formel-display).
 // Equation anchors (<span id="eq-…">) are untouched. If formel fails on an equation, its <math> is
 // left as it is, displayed.
 //
@@ -143,6 +146,16 @@ function store(mathml) {
   return `${hash}.svg`;
 }
 
+// Replaces what formel's <svg> draws (everything after its <title>) by a <use> of the stored file,
+// which has the same viewBox, covering the same box.
+function useStored(html, href) {
+  const [x, y, width, height] = html.match(/<svg\b[^>]*\sviewBox="([^"]*)"/)[1].split(/[\s,]+/);
+  const use = `<use href="${href}" x="${x}" y="${y}" width="${width}" height="${height}"/>`;
+  const out = html.replace(/(<\/title>)[\s\S]*?(<\/svg>)/, `$1${use}$2`);
+  if (out === html) throw new Error("unexpected HTML from formel");
+  return out;
+}
+
 const pages = htmlFiles(bookDir).filter((p) => !p.startsWith(mathDir));
 let written = 0;
 
@@ -156,7 +169,7 @@ for (const page of pages) {
     occurrences++;
     const mathml = cellPadding(alignedDisplayStyle(roundhandScript(original)));
     try {
-      const html = renderer.render_inline_ref(mathml, `${rel}/${store(mathml)}#formel`);
+      const html = useStored(renderer.render_inline(mathml), `${rel}/${store(mathml)}#formel`);
       changed = true;
       return html;
     } catch (err) {
