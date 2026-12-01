@@ -16,13 +16,15 @@
 //
 // Each <math> gets an inline <svg> in front of it that <use>s …/math/<hash>.svg#formel, sized in
 // em, with role="math" and the speech text formel puts in the SVG's <title> as its accessible name
-// (screen readers then announce it as maths, not as an image). The <math>
-// itself stays in the page, as pandoc wrote it, for search engines and scrapers (with pandoc's TeX
-// annotation), but is not displayed: it carries the class `formel-source`, which
-// theme/equations.css sets to display:none. That also keeps it out of the accessibility tree, so
-// screen readers read formel's speech, not their own reading of the MathML. Equation anchors
-// (<span id="eq-…">) are untouched. If formel fails on an equation, its <math> is left as it is,
-// displayed.
+// (screen readers then announce it as maths, not as an image). The <math> itself stays in the
+// page, as pandoc wrote it, in a <span class="formel-source" aria-hidden="true"> after the SVG, as
+// Wikipedia keeps its MathML next to its SVG images. theme/equations.css hides that span visually
+// only, so the MathML is in the HTML (with pandoc's TeX annotation) for search engines and
+// scrapers, and in the rendered text for tools that read the page as it is displayed. aria-hidden
+// keeps it from screen readers, which read formel's speech instead of their own reading of the
+// MathML (VoiceOver's switches to a Greek voice for Greek letters and skips parentheses).
+// Equation anchors (<span id="eq-…">) are untouched. If formel fails on an equation, its <math> is
+// left as it is, displayed.
 //
 // The stored SVG is formel's element for HTML (`Rendering.inline_svg`): its viewBox is the
 // formula's own box, without margin, and ink reaching past the box (the hook of an integral, the
@@ -189,10 +191,7 @@ for (const page of pages) {
     const svg = `<svg class="formel-math" role="math" aria-label="${box.alt}" viewBox="${box.viewBox}" overflow="visible" style="${style}">` +
       `<use href="${src}#formel" width="100%" height="100%"/></svg>`;
     // the original MathML, not the one rewritten for formel above: it is what the source says
-    const source = /^<math\b[^>]*\sclass=/.test(mathml)
-      ? mathml.replace(/^(<math\b[^>]*\sclass=")/, "$1formel-source ")
-      : mathml.replace(/^<math\b/, '<math class="formel-source"');
-    return svg + source;
+    return svg + `<span class="formel-source" aria-hidden="true">${mathml}</span>`;
   });
 
   if (changed) {

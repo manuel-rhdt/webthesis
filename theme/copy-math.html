@@ -1,6 +1,6 @@
 <script>
 // Copying text that contains equations. scripts/formel-math.mjs draws each equation as an
-// <svg class="formel-math">, followed by its MathML (<math class="formel-source">, not displayed).
+// <svg class="formel-math">, followed by its MathML in <span class="formel-source"> (visually hidden).
 // On copy, each equation becomes its TeX in the plain text ($…$ inline, $$…$$ display, taken from
 // pandoc's annotation) and its MathML in the HTML.
 document.addEventListener("copy", (event) => {
@@ -12,12 +12,12 @@ document.addEventListener("copy", (event) => {
   // MathML is looked up on the page, since a selection can end between an SVG and its MathML.
   const sources = [...document.querySelectorAll("svg.formel-math")]
     .filter((svg) => range.intersectsNode(svg))
-    .map((svg) => svg.nextElementSibling);
+    .map((svg) => svg.nextElementSibling.querySelector("math"));
   if (sources.length === 0) return;
 
   const copy = (replacement) => {
     const fragment = range.cloneContents();
-    fragment.querySelectorAll("math.formel-source").forEach((math) => math.remove());
+    fragment.querySelectorAll(".formel-source").forEach((source) => source.remove());
     fragment.querySelectorAll("svg.formel-math").forEach((svg, i) => svg.replaceWith(replacement(sources[i])));
     return fragment;
   };
@@ -29,11 +29,7 @@ document.addEventListener("copy", (event) => {
     return fence + annotation.textContent.trim() + fence;
   };
 
-  const mathml = (math) => {
-    const clone = math.cloneNode(true);
-    clone.removeAttribute("class");
-    return clone;
-  };
+  const mathml = (math) => math.cloneNode(true);
 
   // innerText, unlike textContent, keeps the line breaks between paragraphs, but only for an
   // element that is rendered: hence the box off screen.
