@@ -1,0 +1,50 @@
+<script>
+// Copying text that contains equations. formel draws each equation as an <svg role="math">,
+// followed by its MathML in <span class="formel-source"> (visually hidden), both in a
+// <span class="formel">.
+// On copy, each equation becomes its TeX in the plain text ($…$ inline, $$…$$ display, taken from
+// pandoc's annotation) and its MathML in the HTML.
+document.addEventListener("copy", (event) => {
+  const selection = document.getSelection();
+  if (!selection || selection.rangeCount === 0 || selection.isCollapsed) return;
+  const range = selection.getRangeAt(0);
+
+  // The copied SVGs are those of the page that the selection touches, in the same order. Their
+  // MathML is looked up on the page, since a selection can end between an SVG and its MathML.
+  const sources = [...document.querySelectorAll(".formel > svg")]
+    .filter((svg) => range.intersectsNode(svg))
+    .map((svg) => svg.nextElementSibling.querySelector("math"));
+  if (sources.length === 0) return;
+
+  const copy = (replacement) => {
+    const fragment = range.cloneContents();
+    fragment.querySelectorAll(".formel-source").forEach((source) => source.remove());
+    fragment.querySelectorAll('svg[role="math"]').forEach((svg, i) => svg.replaceWith(replacement(sources[i])));
+    return fragment;
+  };
+
+  const tex = (math) => {
+    const annotation = math.querySelector('annotation[encoding="application/x-tex"]');
+    if (!annotation) return math.textContent;
+    const fence = math.getAttribute("display") === "block" ? "$$" : "$";
+    return fence + annotation.textContent.trim() + fence;
+  };
+
+  const mathml = (math) => math.cloneNode(true);
+
+  // innerText, unlike textContent, keeps the line breaks between paragraphs, but only for an
+  // element that is rendered: hence the box off screen.
+  const box = document.createElement("div");
+  box.style.cssText = "position:fixed;left:-100000px;top:0";
+  box.append(copy((math) => document.createTextNode(tex(math))));
+  document.body.append(box);
+  const text = box.innerText;
+  box.replaceChildren(copy(mathml));
+  const html = box.innerHTML;
+  box.remove();
+
+  event.clipboardData.setData("text/plain", text);
+  event.clipboardData.setData("text/html", html);
+  event.preventDefault();
+});
+</script>

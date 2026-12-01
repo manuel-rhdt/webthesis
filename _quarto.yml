@@ -39,6 +39,7 @@ format:
     css:
       - theme/fonts.css
       - theme/equations.css
+    include-after-body: theme/copy-math.html
     html-math-method: mathml
 
 filters:
