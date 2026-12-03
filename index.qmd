@@ -2,7 +2,15 @@
 
 This website contains the full text of my PhD Thesis *Quantifying the Flow of Information* converted and adapted from the original LaTeX source. In this form it is much easier to read, especially on mobile.
 
-Use the sidebar on the left to navigate the chapters.
+Use the sidebar on the left to navigate the chapters, or jump straight to one:
+
+- [1. Introduction](chapters/01-introduction.html)
+- [2. Path Weight Sampling](chapters/02-path-weight-sampling.html)
+- [3. More Efficient Variants of PWS](chapters/03-variants.html)
+- [4. Application—Bacterial Chemotaxis](chapters/04-chemotaxis.html)
+- [5. The Accuracy of the Gaussian Approximation](chapters/05-gaussian.html)
+- [6. ML-PWS: Quantifying Information Transmission Using Neural Networks](chapters/06-mlpws.html)
+- [A. Notes on Gaussian Approximation](chapters/appendix.html)
 
 ### About
 
