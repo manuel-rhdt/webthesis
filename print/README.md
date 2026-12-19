@@ -26,12 +26,12 @@ python3 print/build.py        # needs pandoc >= 3.2 and umbruch on PATH (or $PAN
 
 ## Where it differs from the published edition
 
-Chapter 2 starts on page 11 in both, but the later chapters are 2 to 6 pages shorter each (159 pages in all against
-190 with the cover and front matter, and 181 in the body):
+The first two chapters start on the same pages as in the published PDF (1 and 11). Later chapters fall behind
+(chapter 3 starts on page 31 against 33, chapter 6 on 97 against 111, the references on 127 against 145), and the
+whole book has 161 pages against 190. Known reasons, checked only by looking at page images side by side, not page by page:
 
-- the bibliography entries are those of the web edition (compact, without DOI, ISSN and ISBN), which are
-  smaller than the published ones; the original has 22 pages of references;
-- floats are placed by Umbruch's rules, so figures and their captions are not where the published ones are, and
-  some figures are sized by the stylesheet because the Markdown does not carry the widths of the LaTeX original;
-- spacing around displayed equations, lists and headings is set by eye, not measured;
-- links in the published PDF are coloured; here only the citations and cross-references are.
+- the published bibliography is set in larger type with more space between entries (22 pages against about 6 here);
+- floats are placed by Umbruch's rules, so figures and captions are not where the published ones are, and figure sizes
+  come from the stylesheet because the Markdown does not carry the widths used in the LaTeX original;
+- spacing around displayed equations, lists and headings was set by eye, not measured;
+- the cover and logos are not reproduced.
