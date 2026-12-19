@@ -6,7 +6,7 @@
 Needs `pandoc` (3.x; override with $PANDOC) and `umbruch` (override with $UMBRUCH) on PATH, and the fonts
 of `print/fonts/fetch.sh`. No Quarto and no LaTeX.
 """
-import argparse, os, re, subprocess, sys, tempfile
+import argparse, os, re, shutil, subprocess, sys, tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -110,6 +110,11 @@ def main():
     body, headings = build()
     out_html = HERE / "thesis.html"
     out_html.write_text(assemble(body, headings))
+    # Umbruch only reads files below the document directory.
+    figs = HERE / "figures"
+    figs.mkdir(exist_ok=True)
+    for f in (HERE.parent / "chapters" / "figures").iterdir():
+        shutil.copy2(f, figs / f.name)
     print(f"wrote {out_html}")
     if not opt.html_only:
         subprocess.run([UMBRUCH, str(out_html), opt.output], check=True)
