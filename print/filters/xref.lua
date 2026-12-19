@@ -5,12 +5,11 @@
 -- understands none of that. This filter numbers equations, figures, tables and headings within a
 -- chapter and resolves the references, also across chapters.
 --
--- It runs twice. In the "collect" pass (metadata `xref-mode=collect`) it writes every label and every
--- heading of the chapter to the file `xref-out`; in the "resolve" pass (`xref-mode=resolve`) it
--- reads the labels of all chapters from `xref-in` and replaces the references with links.
---
--- Metadata: `chapter` (the chapter number, or a letter for an appendix, or empty for an
--- unnumbered chapter), `xref-mode`, `xref-in`, `xref-out`.
+-- The whole book goes through one Pandoc run, every chapter in a Div of the class `chapsrc` with the
+-- attributes `chapter` (a number, a letter for an appendix, or empty), `role` and `tag`. The filter
+-- runs twice. In the "collect" pass (metadata `xref-mode=collect`) it writes every label and every
+-- heading to the file `xref-out`; in the "resolve" pass (`xref-mode=resolve`) it reads these from
+-- `xref-in` and replaces the references with links. (A reference can point to a later chapter.)
 
 local mode, chapter, out_path, in_path
 local counters = { eq = 0, fig = 0, tbl = 0 }
@@ -18,6 +17,7 @@ local sec = { 0, 0, 0, 0, 0 }
 local labels = {}      -- id -> { kind=, text= }   (this pass: own labels; resolve pass: all labels)
 local headings = {}    -- for the table of contents
 local errors = 0
+local dropped_intro = false
 
 local function str(x) return pandoc.utils.stringify(x) end
 
@@ -37,7 +37,7 @@ end
 
 function Meta(meta)
   mode = str(meta["xref-mode"] or "resolve")
-  chapter = str(meta.chapter or "")
+  chapter = ""
   out_path = meta["xref-out"] and str(meta["xref-out"])
   in_path = meta["xref-in"] and str(meta["xref-in"])
   if mode == "resolve" and in_path then
@@ -57,6 +57,14 @@ end
 -- Headings: number "2", "2.1", "2.1.3"; appendix chapters "A", "A.1". The level 1 heading
 -- of a chapter is the chapter itself.
 function Header(h)
+  if h.level == 2 and not dropped_intro and chapter:match("^%d+$") and sec[1] == 0
+     and str(h.content) == "Introduction" then
+    -- The printed thesis has no numbered "Introduction" section in a chapter: the text that opens the
+    -- chapter simply stands before its first section.
+    dropped_intro = true
+    if h.identifier ~= "" then labels[h.identifier] = { kind = "sec", text = chapter, prefix = "Chapter " } end
+    return {}
+  end
   if h.classes:includes("unnumbered") or chapter == "" and h.level == 1 then
     if h.level == 1 and chapter == "" and h.identifier ~= "" then
       headings[#headings + 1] = { id = h.identifier, level = 1, num = "",
@@ -111,6 +119,12 @@ local function equation(m, id, noeq)
 end
 
 function Para(p)
+  if p.content[1] and p.content[1].t ~= "Note" and not (p.content[1].t == "Span" and p.content[1].classes:includes("unmarked")) and str(p):match("^The contents of this chapter have been published") then
+    -- an unnumbered footnote at the foot of the chapter's first page
+    local content = pandoc.List({ pandoc.Span({}, pandoc.Attr("", { "unmarked" })) })
+    content:extend(p.content)
+    return pandoc.Para({ pandoc.Note({ pandoc.Para(content) }) })
+  end
   local has_display = false
   for _, el in ipairs(p.content) do
     if el.t == "Math" and el.mathtype == "DisplayMath" then has_display = true end
@@ -189,6 +203,7 @@ function Figure(f)
 end
 
 local function table_label(id, t)
+  t.attributes["xref-done"] = "1"
   local n = number("tbl")
   labels[id] = { kind = "tbl", text = n }
   t.caption = prefix_caption(t.caption, "Table " .. n)
@@ -196,6 +211,7 @@ local function table_label(id, t)
 end
 
 function Table(t)
+  if t.attributes["xref-done"] then return nil end
   local id = t.identifier
   if id == "" then
     -- `: caption {#tbl-x}` leaves the attribute at the end of the caption
@@ -215,27 +231,25 @@ function Table(t)
 end
 
 function Div(d)
+  if d.classes:includes("chapsrc") then
+    chapter = d.attributes.chapter or ""
+    counters = { eq = 0, fig = 0, tbl = 0 }
+    sec = { 0, 0, 0, 0, 0 }
+    dropped_intro = false
+    local role = d.attributes.role or "chapter"
+    return pandoc.Div(d.content, pandoc.Attr(d.attributes.tag, { "section", role }))
+  end
   -- `::: {#tbl-x}` around a table whose caption is its last paragraph
   if d.identifier:match("^tbl%-") then
     for _, b in ipairs(d.content) do
       if b.t == "Table" then
+        b.attributes["xref-done"] = "1"
         local t = table_label(d.identifier, b)
         d.content = { t }
         return d.content
       end
     end
   end
-end
-
--- Footnotes are set at the foot of the page (CSS `float: footnote`).
-function Note(note)
-  local parts = {}
-  for _, block in ipairs(note.content) do
-    local html = pandoc.write(pandoc.Pandoc({ block }), "html5")
-    html = html:gsub("^%s*<p>", ""):gsub("</p>%s*$", "")
-    parts[#parts + 1] = html
-  end
-  return pandoc.RawInline("html", '<span class="footnote">' .. table.concat(parts, " ") .. "</span>")
 end
 
 -- References. A Cite whose keys are all labels becomes links; a mixed one keeps its
@@ -312,7 +326,7 @@ end
 -- Run the traversals in the order: headings, equations, ... (document order matters for numbering)
 return {
   { Meta = Meta },
-  { Header = Header, Para = Para, Figure = Figure, Table = Table, Div = Div },
-  { Cite = Cite, Note = Note },
+  { traverse = "topdown", Div = Div, Header = Header, Para = Para, Figure = Figure, Table = Table },
+  { Cite = Cite },
   { Pandoc = Pandoc },
 }
