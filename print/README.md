@@ -26,12 +26,14 @@ python3 print/build.py        # needs pandoc >= 3.2 and umbruch on PATH (or $PAN
 
 ## Where it differs from the published edition
 
-The first two chapters start on the same pages as in the published PDF (1 and 11). Later chapters fall behind
-(chapter 3 starts on page 31 against 33, chapter 6 on 97 against 111, the references on 127 against 145), and the
-whole book has 161 pages against 190. Known reasons, checked only by looking at page images side by side, not page by page:
+Chapters 1 to 4 start on the same pages as in the published PDF (1, 11, 33, 59). The later ones are a few pages
+early (chapter 5 on 83 against 85, chapter 6 on 108 against 111, appendix A on 133 against 137), and the whole book has
+179 pages against 190. This was checked by comparing page numbers and looking at page images side by side, not page by page.
 
-- the published bibliography is set in larger type with more space between entries (22 pages against about 6 here);
-- floats are placed by Umbruch's rules, so figures and captions are not where the published ones are, and figure sizes
-  come from the stylesheet because the Markdown does not carry the widths used in the LaTeX original;
-- spacing around displayed equations, lists and headings was set by eye, not measured;
-- the cover and logos are not reproduced.
+- Figures are given the size stored in their SVG (the SVGs were exported with sizes in px); two SVGs have no size, and
+  `build.py` gives them a fraction of the text width (`SIZE_FRACTION`). Placement is Umbruch's float placement,
+  so figures sit at other places than in the LaTeX original.
+- The bibliography uses a hand-written layout in `thesis.csl` (authors, title, journal, ISSN, DOI) close to the published one.
+  Capitalisation of titles follows the BibTeX file, which differs for a few entries.
+- Spacing around displayed equations, lists and headings was set by eye, not measured.
+- The cover and logos are not reproduced.

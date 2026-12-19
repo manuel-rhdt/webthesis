@@ -76,6 +76,8 @@ def build():
                    "--csl", str(HERE / "thesis.csl"), "-M", "link-citations=true",
                    "--lua-filter", str(HERE / "filters/notes.lua"),
                    "-M", "xref-mode=resolve", "-M", f"xref-in={labels}"], source)
+    body = size_figures(body)
+    body = body.replace("\\_", "_")  # BibTeX-escaped underscores in DOIs and URLs
     return body, headings
 
 def toc_html(headings, depth=3):
@@ -85,6 +87,22 @@ def toc_html(headings, depth=3):
             n = f'<span class="toc-num">{num}</span>' if num else ""
             items.append(f'<li class="toc{level}"><a href="#{hid}">{n}<span class="toc-title">{title}</span></a></li>')
     return '<nav class="toc" role="doc-toc"><h1 class="unnumbered">Contents</h1><ol>' + "".join(items) + "</ol></nav>"
+
+# Figures whose SVG has no intrinsic size (width="100%"), as a fraction of the text width (read off the published edition).
+SIZE_FRACTION = {"mi-schema.svg": 0.62, "input_trajectories.svg": 0.85}
+TEXT_WIDTH_PT = 133.6 / 25.4 * 72
+
+def size_figures(body):
+    """Give every figure its natural size. The SVGs were exported with sizes in px (1px = 0.75pt), as in the original."""
+    def repl(m):
+        name = m.group(1)
+        if name in SIZE_FRACTION:
+            w = SIZE_FRACTION[name] * TEXT_WIDTH_PT
+        else:
+            head = re.search(r"<svg[^>]*>", (ROOT / "chapters/figures" / name).read_text()).group(0)
+            w = float(re.search(r'\swidth="([\d.]+)"', head).group(1)) * 0.75
+        return f'<img src="figures/{name}" style="width: {min(w, TEXT_WIDTH_PT):.1f}pt;"'
+    return re.sub(r'<img src="figures/([^"]+)"', repl, body)
 
 def assemble(body, headings):
     title = "Quantifying the Flow of Information"

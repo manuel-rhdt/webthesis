@@ -132,7 +132,7 @@ math[display="block"] { margin: 0; }
 
 /* ---- Figures and tables ---- */
 figure { margin: 1em 0; text-align: center; float: top; break-inside: avoid; }
-figure img { max-width: 100%; height: auto; }
+figure img { max-width: 100%; height: auto; display: block; margin: 0 auto; }
 figcaption { font: 9pt/12pt var(--serif); text-align: justify; margin-top: 0.7em; text-indent: 0; hyphens: auto;
   padding-left: 0; }
 figcaption strong { font-weight: 400; }
@@ -152,10 +152,11 @@ table.plain, table.plain td { border: 0; }
 .main > section { counter-reset: footnote; }
 
 /* ---- Bibliography (one for the whole book, numbered in order of appearance) ---- */
-#refs { font-size: 9.2pt; line-height: 11.6pt; }
-.csl-entry { text-align: left; text-indent: -2.6em; padding-left: 2.6em; margin: 0 0 0.75em; hyphens: manual; }
-.csl-left-margin { display: inline-block; min-width: 2.6em; }
+#refs { font-size: 10pt; line-height: 13.6pt; }
+.csl-left-margin { display: inline-block; width: 2.5em; text-indent: 0; }
 .csl-right-inline { display: inline; }
+.csl-entry { text-align: justify; text-indent: -2.5em; padding-left: 2.5em; margin: 0 0 0.6em 0.8em; hyphens: auto; }
+.csl-entry a { color: #1a7a80; }
 
 /* The abstract (or the epigraph) of a chapter is a page of its own, as in the printed edition. */
 .main > section.chapter > blockquote:first-of-type { break-after: page; }
