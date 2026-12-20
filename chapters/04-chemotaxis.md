@@ -808,6 +808,15 @@ Based on the assumption that the information rate is zero in the limit $N_c\to 0
 We provide the fit coefficients for different gradient steepnesses $g$ in \cref{tbl-fit_coefficients}. From these fits we can obtain the extrapolated information rates for $N_c=9$ that are shown in the main text.
 \end{tcolorbox}
 
+| $g$ (mm⁻¹) | $a$ (bit s⁻¹) | $b$ (bit s⁻¹) |
+|:---:|:---:|:---:|
+| 0.1 | $0.234\times 10^{-3}$ | $0.160\times 10^{-6}$ |
+| 0.2 | $0.814\times 10^{-3}$ | $0.598\times 10^{-6}$ |
+| 0.3 | $1.74\times 10^{-3}$ | $1.77\times 10^{-6}$ |
+| 0.4 | $2.84\times 10^{-3}$ | $3.39\times 10^{-6}$ |
+
+: Fit coefficients for the information rate as a function of the number of clusters $N_c$. These coefficients are for a quadratic function $R(N_c) = a N_c - b N^2_c$. {#tbl-fit_coefficients}
+
 ![Fourier representation of the kernels for computing the information transmission rate in the Gaussian approximation, the velocity power spectrum $V(\omega)$ $[(\si{\milli\meter\text{s}^{-1}})^2]$, the squared frequency response $|K(\omega)|^2$, and the noise power spectrum $N(\omega)$. The top-left panel shows the individual Fourier kernels as a function of frequency $\omega$ for the different models. On the top-right the normalized kernels are shown with linear axis scales. In the bottom panels the integrand for computing the mutual information rate in the Gaussian approximation is shown. In the bottom right, the area under the curves represents the proportionality between the squared gradient steepness $g^2$ and the information rate (units  s mm<sup>−−2</sup>). In the bottom left plot, the integrand is multiplied by $\omega$, so that with log scaling of the axes the area under the curve is equal to the integral. ](figures/fourier_comparison.svg){#fig-fourier_kernels}
 
 ### Comparing the chemotaxis information rate of the models against experiments

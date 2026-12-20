@@ -166,3 +166,8 @@ table.plain, table.plain td { border: 0; }
 
 /* The abstract (or the epigraph) of a chapter is a page of its own, as in the printed edition. */
 .main > section.chapter > blockquote:first-of-type { break-after: page; }
+
+/* A box (tcolorbox in the LaTeX original) */
+.box { float: top; margin: 1em 0; padding: 0.7em 1em; border: 0.6pt solid #000; background: #f2f2f2; font-size: 9.5pt; line-height: 12.5pt; break-inside: avoid; }
+.box > p:first-child { font: 600 10pt/13pt var(--sans); text-indent: 0; margin-bottom: 0.4em; }
+.box p { text-indent: 0; margin-top: 0.4em; }

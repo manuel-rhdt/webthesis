@@ -41,6 +41,10 @@ def read_chapter(path):
     if title and not re.search(r"^# ", body, flags=re.M):
         # the chapter title is in the YAML header (Quarto takes it from there)
         body = f"# {title.group(1).strip()} {{#sec-{Path(path).stem.split('-', 1)[-1]}}}\n\n" + body
+    # LaTeX-only boxes (tcolorbox): pandoc would drop the whole raw block, text included
+    body = re.sub(r"\\begin\{tcolorbox\}\[[^\]]*title=([^\],]*)[^\]]*\]",
+                  lambda m: f'::: {{.box}}\n\n**{m.group(1).strip()}**\n', body)
+    body = body.replace("\\end{tcolorbox}", ":::")
     # footnote labels repeat from chapter to chapter ([^1]): make them unique
     stem = Path(path).stem
     return re.sub(r"\[\^([^\]]+)\]", lambda m: f"[^{stem}-{m.group(1)}]", body)
