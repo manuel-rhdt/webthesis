@@ -9,7 +9,7 @@ chapters/*.md ──build.py──▶ one Pandoc run (two passes) ──▶ thes
                               rawrefs.lua, xref.lua, notes.lua, thesis.csl, math-core
 ```
 
-`build.py` (about 180 lines) concatenates all chapters into one document, so that numbering and the bibliography run across the whole book, runs Pandoc twice, converts the math, adds the front matter and contents, and calls Umbruch. Pass one only collects labels and headings (`xref-mode=collect`). Pass two renders the book with all references resolved, so that a reference can point to a later chapter. The Umbruch step takes about 20 s for 179 pages; most of that is the footnote problem described below, not the typesetting as such.
+`build.py` (about 180 lines) concatenates all chapters into one document, so that numbering and the bibliography run across the whole book, runs Pandoc twice, converts the math, adds the front matter and contents, and calls Umbruch. Pass one only collects labels and headings (`xref-mode=collect`). Pass two renders the book with all references resolved, so that a reference can point to a later chapter. The Umbruch step takes about 20 s for 179 pages; by my measurements most of that comes from placing floated figures on pages that also carry footnotes (see the last section), not from the line and page breaking as such.
 
 The published edition is 170 × 240 mm, set in STIX Two Text 11/13.6 pt. With the current build the first four chapters start on the same pages as in the published PDF (1, 11, 33, 59); the later ones are two to four pages early, and the book has 179 pages against 190.
 
