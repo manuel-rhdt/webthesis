@@ -16,6 +16,10 @@ title: Introduction
 > The system must be designed to operate for each possible selection,
 > not just the one which will actually be chosen since this is unknown
 > at the time of design.
+>
+> ::: attribution
+> —Claude Shannon, *A Mathematical Theory of Communication* (1948)
+> :::
 
 We live in the era of information. Information technology permeates
 every aspect of modern life, shaping how we communicate, learn, have
