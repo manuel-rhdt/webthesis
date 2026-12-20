@@ -66,6 +66,9 @@ function Header(h)
     return {}
   end
   if h.classes:includes("unnumbered") or chapter == "" and h.level == 1 then
+    if h.level == 1 and chapter == "" and h.identifier == "" then
+      h.identifier = "bm-" .. str(h.content):lower():gsub("[^%w]+", "-")
+    end
     if h.level == 1 and chapter == "" and h.identifier ~= "" then
       headings[#headings + 1] = { id = h.identifier, level = 1, num = "",
         html = pandoc.write(pandoc.Pandoc({ pandoc.Plain(h.content) }), "html5"):gsub("%s+$", "") }
