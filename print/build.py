@@ -53,15 +53,43 @@ def book_source():
         parts.append(f'::: {{.chapsrc chapter="{chap}" role="{role}" tag="{tag}"}}\n\n{body}\n\n:::\n')
     return "\n".join(parts)
 
-def pandoc(args, source):
+def pandoc(args, source, mathml=True):
     cmd = [PANDOC, "--from", "markdown+tex_math_dollars-auto_identifiers+implicit_figures",
-           "--to", "html5", "--mathml", "--wrap=none", "--syntax-highlighting=none", *args]
+           "--to", "html5", *(["--mathml"] if mathml else ["--mathjax"]), "--wrap=none", "--syntax-highlighting=none", *args]
     r = subprocess.run(cmd, input=source, capture_output=True, text=True, cwd=ROOT)
     if r.returncode:
         sys.exit(f"pandoc failed:\n{r.stderr}")
     if r.stderr.strip():
         print(r.stderr.strip(), file=sys.stderr)
     return r.stdout
+
+try:
+    import math_core
+    MATH_CORE = os.environ.get("THESIS_MATH", "math-core") == "math-core"
+except ImportError:
+    MATH_CORE = False
+
+def convert_math(body):
+    """Replace Pandoc's TeX math spans by MathML from math-core (pip install math-core)."""
+    import html
+    # The sources use \mathbfit (unicode-math) and siunitx's \num.
+    macros = {"mathbfit": r"\symbf{#1}", "num": r"\mathrm{#1}", "smallsetminus": r"\setminus",
+              "si": r"\mathrm{#1}", "milli": "m", "meter": "m", "ldots": "…", "dots": "…", "ref": r"\text{?}"}
+    conv = math_core.LatexToMathML(tags="none", macros=macros)
+    failures = []
+    def repl(m):
+        display = m.group(1) == "display"
+        tex = re.sub(r"(?<!\\)\\(?=[ \n])", r"\\:", html.unescape(m.group(2)))  # control space
+        try:
+            return conv.convert_with_local_state(tex, displaystyle=display)
+        except Exception as e:
+            failures.append((tex[:60], re.sub(r"\x1b\[[0-9;]*m", "", str(e)).strip().replace("\n"," ")[:200]))
+            return f'<code class="math-error">{m.group(2)}</code>'
+    body = re.sub(r'<span class="math (inline|display)">\\[(\[](.*?)\\[)\]]</span>', repl, body, flags=re.S)
+    for tex, err in failures:
+        print(f"math-core: {err}: {tex}", file=sys.stderr)
+    print(f"math-core: {len(failures)} failures", file=sys.stderr)
+    return body
 
 def build():
     source = book_source()
@@ -75,7 +103,9 @@ def build():
     body = pandoc([*xref, "--citeproc", "--bibliography", str(ROOT / "references.bib"),
                    "--csl", str(HERE / "thesis.csl"), "-M", "link-citations=true",
                    "--lua-filter", str(HERE / "filters/notes.lua"),
-                   "-M", "xref-mode=resolve", "-M", f"xref-in={labels}"], source)
+                   "-M", "xref-mode=resolve", "-M", f"xref-in={labels}"], source, mathml=not MATH_CORE)
+    if MATH_CORE:
+        body = convert_math(body)
     body = size_figures(body)
     body = body.replace("\\_", "_")  # BibTeX-escaped underscores in DOIs and URLs
     return body, headings

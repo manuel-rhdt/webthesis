@@ -13,11 +13,15 @@ No Quarto and no LaTeX. The whole book takes about ten seconds.
 ```sh
 print/fonts/fetch.sh          # STIX Two Text from CTAN (OFL); the Noto Sans files are the web edition's
 python3 print/build.py        # needs pandoc >= 3.2 and umbruch on PATH (or $PANDOC, $UMBRUCH)
+pip install math-core         # optional: LaTeX to MathML (see below); THESIS_MATH=pandoc forces Pandoc's converter
 ```
 
 - `filters/xref.lua` implements what the sources take from Quarto: numbering of chapters, sections, equations,
   figures and tables, and the references `@eq-…`, `@fig-…`, `@sec-…`, `@tbl-…` (also to a later chapter, so the build
   has two passes). It drops the "Introduction" heading that each chapter has in the web edition.
+- If the Python package `math-core` is installed, `build.py` converts the TeX math itself instead of letting Pandoc write MathML.
+  Pandoc's MathML sets display equations in text style (sums with side limits, small integrals); math-core keeps
+  display style, as in LaTeX. It does not know `\mathbfit`, `\num`, `\si` and a few more, so `convert_math` defines them as macros.
 - `filters/notes.lua` sets notes as footnotes at the page foot (`float: footnote`).
 - `thesis.csl` is the style of the web edition with the bibliography sorted by author, which is how the published
   edition numbers its references.
