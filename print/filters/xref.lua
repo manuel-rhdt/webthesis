@@ -103,6 +103,27 @@ end
 -- the middle of a paragraph (the text before and after it stays a paragraph), and is numbered
 -- unless it is followed by `{#no-eq}`. `\label{eq-y}` inside the formula is an alias of the number.
 local function equation(m, id, noeq)
+  local body = m.text:match("^%s*\\begin{aligned}(.*)\\end{aligned}%s*$")
+  local _, nlabels = m.text:gsub("\\label{eq%-", "")
+  if body and nlabels >= 2 and not noeq then
+    -- As in LaTeX `align`: every row that carries a label gets a number of its own.
+    local rows = pandoc.List()
+    for row in (body .. "\\\\"):gmatch("(.-)\\\\") do
+      if row:match("%S") then rows:insert(row) end
+    end
+    local divs = pandoc.List()
+    local first = true
+    for _, row in ipairs(rows) do
+      local rm = pandoc.Math("DisplayMath", "\\begin{aligned}" .. row .. "\\end{aligned}")
+      if row:match("\\label{eq%-") then
+        divs:insert(equation(rm, first and id or nil, false))
+        first = false
+      else
+        divs:insert(equation(rm, nil, true))
+      end
+    end
+    return pandoc.Div(divs, pandoc.Attr("", { "equation-group" }))
+  end
   local aliases = {}
   for alias in m.text:gmatch("\\label{(eq%-[^}]*)}") do aliases[#aliases + 1] = alias end
   m.text = m.text:gsub("\\label%b{}", "")
