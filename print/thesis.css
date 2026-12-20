@@ -124,6 +124,8 @@ nav.toc .toc1 .toc-num { min-width: 1.6em; }
 
 /* ---- Equations ---- */
 .equation { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; margin: 0.7em 0; break-inside: avoid; text-indent: 0; }
+.equation, .equation-group { break-before: avoid; }
+.equation-group { break-inside: avoid; }
 .equation > .eqbody { grid-column: 2; }
 .equation > .eqno { grid-column: 3; justify-self: end; }
 .equation.unnumbered > .eqbody { grid-column: 1 / 4; text-align: center; }
@@ -136,12 +138,16 @@ figure img { max-width: 100%; height: auto; display: block; margin: 0 auto; }
 figcaption { font: 9pt/12pt var(--serif); text-align: justify; margin-top: 0.7em; text-indent: 0; hyphens: auto;
   padding-left: 0; }
 figcaption strong { font-weight: 400; }
-table { border-collapse: collapse; margin: 1em auto; font-size: 8.8pt; font-variant-numeric: lining-nums tabular-nums; }
+table { border-collapse: collapse; margin: 1em auto; max-width: 100%; break-inside: avoid; font-size: 8.8pt; font-variant-numeric: lining-nums tabular-nums; }
 thead th { border-top: 0.8pt solid; border-bottom: 0.5pt solid; padding: 0.3em 0.7em; text-align: left; }
 tbody td { padding: 0.22em 0.7em; vertical-align: top; }
 tbody tr:last-child td { border-bottom: 0.8pt solid; }
-table caption { caption-side: top; font: 9pt/12pt var(--serif); text-align: justify; margin-bottom: 0.6em; }
-table caption strong { font-weight: 400; }
+.tablefig { float: top; margin: 1em 0; break-inside: avoid; }
+.tablefig table { margin: 0 auto; }
+table.wide { width: 100%; }
+.tablecaption { font: 9pt/12pt var(--serif); text-align: justify; margin-top: 0.7em; text-indent: 0; hyphens: auto; }
+.tablecaption p { text-indent: 0; }
+.tablecaption strong { font-weight: 400; }
 table.plain, table.plain td { border: 0; }
 
 /* ---- Footnotes ---- */

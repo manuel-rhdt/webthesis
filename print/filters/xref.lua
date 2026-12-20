@@ -217,6 +217,15 @@ function Figure(f)
       end
     end
   end
+  if id == "" then
+    -- a figure without a label is numbered all the same, and can be referenced by its file name
+    for _, b in ipairs(f.content) do
+      if (b.t == "Plain" or b.t == "Para") and b.content[1] and b.content[1].t == "Image" then
+        local stem = b.content[1].src:match("([^/]+)%.%w+$")
+        if stem then id = "fig-" .. stem end
+      end
+    end
+  end
   if id:match("^fig%-") then
     local n = number("fig")
     labels[id] = { kind = "fig", text = n }
@@ -231,11 +240,26 @@ local function table_label(id, t)
   local n = number("tbl")
   labels[id] = { kind = "tbl", text = n }
   t.caption = prefix_caption(t.caption, "Table " .. n)
-  return t
+  -- The caption goes below the table, and table and caption are one block that is not split across pages.
+  local wide = false
+  for _, body in ipairs(t.bodies) do
+    for _, row in ipairs(body.body) do
+      for _, cell in ipairs(row.cells) do
+        if #pandoc.utils.stringify(cell.contents) > 35 then wide = true end
+      end
+    end
+  end
+  local caption = pandoc.Div(t.caption.long, pandoc.Attr("", { "tablecaption" }))
+  t.caption = pandoc.Caption({})
+  t.identifier = ""
+  if wide then t.classes:insert("wide") end
+  return pandoc.Div({ t, caption }, pandoc.Attr(id, { "tablefig" }))
 end
 
 function Table(t)
   if t.attributes["xref-done"] then return nil end
+  -- Pandoc derives relative column widths from the dashes of a pipe table; let the columns size themselves.
+  for i = 1, #t.colspecs do t.colspecs[i][2] = nil end
   local id = t.identifier
   if id == "" then
     -- `: caption {#tbl-x}` leaves the attribute at the end of the caption

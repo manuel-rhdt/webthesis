@@ -95,7 +95,7 @@ def build():
     source = book_source()
     tmp = Path(tempfile.mkdtemp(prefix="thesis-"))
     labels = tmp / "labels.tsv"
-    xref = ["--lua-filter", str(HERE / "filters/xref.lua")]
+    xref = ["--lua-filter", str(HERE / "filters/rawrefs.lua"), "--lua-filter", str(HERE / "filters/xref.lua")]
     # pass 1: every label and heading of the book (a reference can point to a later chapter)
     pandoc([*xref, "-o", os.devnull, "-M", "xref-mode=collect", "-M", f"xref-out={labels}"], source)
     headings = [l.split("\t", 4) for l in labels.read_text().splitlines() if l.startswith("H\t")]
@@ -106,6 +106,8 @@ def build():
                    "-M", "xref-mode=resolve", "-M", f"xref-in={labels}"], source, mathml=not MATH_CORE)
     if MATH_CORE:
         body = convert_math(body)
+    # "Table @tbl-x" in the source: the reference already says "Table 4.1"
+    body = re.sub(r"\b(Table|Fig\.|Figure|Section|Chapter|Appendix|Eq\.) \1 (?=<a )", lambda m: m.group(1) + " ", body)
     body = size_figures(body)
     body = body.replace("\\_", "_")  # BibTeX-escaped underscores in DOIs and URLs
     return body, headings
